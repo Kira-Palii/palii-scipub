@@ -1,0 +1,15 @@
+[
+  {"title": "  Deep Learning in Science ", "author": "Ivanenko", "year": "2024", "category": "cs.LG"},
+  {"title": "deep learning in science", "author": "Ivanenko", "year": "2024", "category": "cs.LG"},
+  {"title": "Graph Neural Networks", "author": "Petrenko", "year": "n.d.", "category": "cs.LG"},
+  {"title": "", "author": "Shevchenko", "year": "2023", "category": "cs.AI"},
+  {"title": "Quantum Computing Basics", "author": "Bondar", "year": "2022", "category": "quant-ph"},
+  {"title": "QUANTUM   computing basics", "author": "Bondar", "year": "2022", "category": "quant-ph"},
+  {"title": "Attention Mechanisms", "author": "Koval", "year": "2021", "category": "cs.CL"},
+  {"title": "Language Models Survey", "author": "Melnyk", "year": "2025", "category": "cs.CL"},
+  {"title": "Computer Vision for Medicine", "author": "Tkachenko", "year": "unknown", "category": "cs.CV"},
+  {"title": "Reinforcement Learning", "author": "Kravets", "year": "2020", "category": "cs.AI"},
+  {"title": null, "author": "Oliinyk", "year": "2024", "category": "cs.AI"},
+  {"title": "Protein Structure Prediction", "author": "Lysenko", "year": "2023", "category": "q-bio"},
+  {"title": "Federated Learning", "author": "Moroz", "year": "", "category": "cs.LG"}
+]
