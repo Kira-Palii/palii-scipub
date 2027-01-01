@@ -5,7 +5,7 @@ description = "Бібліотека наукових публікацій"
 requires-python = ">=3.12"
 dependencies = []
 [project.optional-dependencies]
-dev = ["ruff", "pytest", "pre-commit"]
+dev = ["mypy", "ruff", "pytest", "pre-commit"]
 [project.scripts]
 scipub = "scipub.cli:main"
 [build-system]
