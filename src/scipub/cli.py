@@ -4,6 +4,7 @@ import tracemalloc
 from itertools import islice
 from pathlib import Path
 
+from .config import Settings
 from .services.pipeline import PipelineStats, batched, collect, deduplicate, parse_all
 from .sources.json_file import read_rows, read_rows_jsonl
 
@@ -12,7 +13,7 @@ READERS = {".json": read_rows, ".jsonl": read_rows_jsonl}
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="scipub")
-    parser.add_argument("path", type=Path, help="файл .json або .jsonl")
+    parser.add_argument("path", nargs="?", type=Path, help="файл .json або .jsonl")
     parser.add_argument("--stats", action="store_true", help="роки, час і пік пам'яті")
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
     parser.add_argument("--batch-size", type=int, metavar="N", help="порахувати пакети по N")
@@ -31,11 +32,12 @@ def print_summary(stats: PipelineStats) -> None:
 def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
-    if args.path.suffix not in READERS:
-        parser.error(f"непідтримуваний формат: {args.path.suffix}")
+    path: Path = args.path or Settings().data_path
+    if path.suffix not in READERS:
+        parser.error(f"непідтримуваний формат: {path.suffix}")
 
     stats = PipelineStats()
-    rows = READERS[args.path.suffix](args.path)
+    rows = READERS[path.suffix](path)
     pipeline = deduplicate(parse_all(rows, stats), stats)
 
     if args.preview:
