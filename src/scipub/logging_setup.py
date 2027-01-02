@@ -10,6 +10,3 @@ def setup(level: str = "INFO") -> None:
         datefmt="%H:%M:%S",
         stream=sys.stdout,
     )
-    # бібліотеки пишуть рядок на кожен запит; власних повідомлень достатньо
-    for name in ("httpx", "httpcore"):
-        logging.getLogger(name).setLevel(logging.WARNING)

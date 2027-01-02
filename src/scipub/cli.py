@@ -5,16 +5,14 @@ import logging
 import time
 import tracemalloc
 from collections.abc import Callable
-from contextlib import ExitStack
 from itertools import islice
 from pathlib import Path
 
-from .config import Settings, load_settings, mask
+from .config import Settings, load_settings
 from .errors import SciPubError, SourceError
 from .logging_setup import setup
 from .services.pipeline import Pipeline, PipelineStats, batched
 from .services.ports import Source
-from .sources.api import ApiSource, make_client
 from .sources.csv_file import CsvSource
 from .sources.json_array import JsonSource
 from .sources.jsonl import JsonlSource
@@ -38,25 +36,9 @@ def build_source(path: Path) -> Source:
     return factory(path)
 
 
-def build_sources(
-    args: argparse.Namespace, settings: Settings, resources: ExitStack
-) -> list[Source]:
-    sources = [build_source(path) for path in args.paths]
-    base_url = args.api_url or settings.api_base_url
-    if base_url:
-        token = mask(settings.api_token) if settings.api_token else "not set"
-        logger.info("API source: %s (token %s)", base_url, token)
-        client = resources.enter_context(make_client(base_url, settings.api_token))
-        sources.append(ApiSource(client))
-    if not sources:
-        raise SourceError("no source given: pass a file or --api-url")
-    return sources
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="scipub")
-    parser.add_argument("paths", nargs="*", type=Path, help="файли з даними")
-    parser.add_argument("--api-url", metavar="URL", help="читати також із HTTP-API")
+    parser.add_argument("paths", nargs="+", type=Path, help="файли з даними")
     parser.add_argument("--stats", action="store_true", help="роки, час і пік пам'яті")
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
     parser.add_argument("--db", type=Path, metavar="PATH", help="записати результат у базу SQLite")
@@ -103,7 +85,9 @@ def run_with_storage(pipeline: Pipeline, db_path: Path, batch_size: int) -> Pipe
         engine.dispose()
 
 
-def run(pipeline: Pipeline, args: argparse.Namespace, settings: Settings) -> None:
+def run(args: argparse.Namespace, settings: Settings) -> None:
+    pipeline = Pipeline([build_source(path) for path in args.paths])
+
     if args.preview:
         stats = PipelineStats()
         for publication in islice(pipeline.stream(stats), args.preview):
@@ -138,8 +122,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         settings = load_settings()
         setup(args.log_level or settings.log_level)
-        with ExitStack() as resources:  # закриває HTTP-клієнт, навіть якщо сталася помилка
-            run(Pipeline(build_sources(args, settings, resources)), args, settings)
+        run(args, settings)
     except SciPubError as exc:
         logger.error("%s", exc)
         raise SystemExit(1) from exc

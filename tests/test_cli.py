@@ -1,6 +1,5 @@
 from pathlib import Path
 
-import httpx
 import pytest
 
 from scipub.cli import main
@@ -78,40 +77,3 @@ def test_environment_beats_dotenv(
     monkeypatch.setenv("LOG_LEVEL", "WARNING")
     main([str(jsonl_file)])
     assert levels == ["ERROR", "WARNING"]
-
-
-def fake_client(base_url: str, token: str = "") -> httpx.Client:
-    """Клієнт без мережі: одна сторінка з одним записом, далі порожньо."""
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        first = request.url.params["page"] == "1"
-        return httpx.Response(200, json=[{"title": "From API", "author": "A"}] if first else [])
-
-    return httpx.Client(transport=httpx.MockTransport(handler), base_url=base_url)
-
-
-def test_file_and_api_are_read_together(
-    jsonl_file: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr("scipub.cli.make_client", fake_client)
-    main([str(jsonl_file), "--api-url", "http://api.test"])
-    out = capsys.readouterr().out
-    assert "з jsonl: 2" in out
-    assert "з api: 1" in out
-
-
-def test_token_is_masked_in_log(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-) -> None:
-    monkeypatch.setattr("scipub.cli.make_client", fake_client)
-    monkeypatch.setenv("API_TOKEN", "super-secret-token-4417")
-    caplog.set_level("INFO")
-    main(["--api-url", "http://api.test"])
-    assert "super-secret" not in caplog.text
-    assert "***4417" in caplog.text
-
-
-def test_no_source_exits_with_code_1() -> None:
-    with pytest.raises(SystemExit) as exc:
-        main([])
-    assert exc.value.code == 1
