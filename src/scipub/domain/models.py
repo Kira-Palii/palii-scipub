@@ -30,3 +30,8 @@ class Publication:
     def is_recent(self) -> bool:
         """Рік відомий і не раніший за RECENT_SINCE."""
         return self.year is not None and self.year >= RECENT_SINCE
+
+    @property
+    def decade(self) -> int | None:
+        """Десятиліття публікації: 2024 → 2020; None, якщо рік невідомий."""
+        return None if self.year is None else self.year // 10 * 10

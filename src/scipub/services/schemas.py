@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..domain.models import MAX_YEAR, MIN_YEAR, Publication
 from ..domain.parsing import parse_year
+from ..domain.text import normalize_title
 
 
 class PublicationIn(BaseModel):
@@ -19,15 +20,15 @@ class PublicationIn(BaseModel):
     def unknown_year(cls, value: object) -> int | None:
         return parse_year(value)  # «n.d.» — рік невідомий, а не битий запис
 
-    @field_validator("title", "author")
+    @field_validator("title")
+    @classmethod
+    def normalize(cls, value: str) -> str:
+        return normalize_title(value)  # те саме правило, що й у домені
+
+    @field_validator("author")
     @classmethod
     def collapse_spaces(cls, value: str) -> str:
         return " ".join(value.split())
-
-    @field_validator("title")
-    @classmethod
-    def lowercase(cls, value: str) -> str:
-        return value.lower()
 
     def to_domain(self) -> Publication:
         return Publication(
