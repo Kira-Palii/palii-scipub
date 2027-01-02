@@ -32,6 +32,16 @@ def test_batches_are_counted(jsonl_file: Path, capsys: pytest.CaptureFixture[str
     assert "Пакетів по 1: 2" in capsys.readouterr().out
 
 
+def test_second_run_writes_nothing(
+    jsonl_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    args = [str(jsonl_file), "--db", str(tmp_path / "scipub.db")]
+    main(args)
+    assert "Записано в базу:     2" in capsys.readouterr().out
+    main(args)
+    assert "Записано в базу:     0" in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("name", ["no-such.jsonl", "data.xml"])
 def test_bad_source_exits_with_code_1(tmp_path: Path, name: str) -> None:
     with pytest.raises(SystemExit) as exc:

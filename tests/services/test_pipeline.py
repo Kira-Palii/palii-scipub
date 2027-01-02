@@ -1,9 +1,10 @@
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from itertools import islice
 from typing import Any
 
 import pytest
 
+from scipub.domain.models import Publication
 from scipub.services.pipeline import Pipeline, PipelineStats, batched, parse_all
 from tests.conftest import FakeSource
 
@@ -79,3 +80,33 @@ def test_parse_all_is_lazy(row: dict[str, Any]) -> None:
     taken = list(islice(parse_all(endless(), PipelineStats()), 3))
     assert len(taken) == 3
     assert consumed == 3
+
+
+class FakeRepository:
+    """Підставне сховище: тримає записане в пам'яті."""
+
+    def __init__(self) -> None:
+        self.saved: list[Publication] = []
+
+    def add_many(self, publications: Iterable[Publication]) -> int:
+        self.saved.extend(publications)
+        return len(self.saved)
+
+    def count(self) -> int:
+        return len(self.saved)
+
+    def by_category(self, category: str) -> list[Publication]:
+        return [p for p in self.saved if p.category == category]
+
+    def top_categories(self, limit: int = 5) -> list[tuple[str, int]]:
+        return []
+
+    def average_year(self) -> float | None:
+        return None
+
+
+def test_run_into_writes_unique_publications(rows: list[dict[str, Any]]) -> None:
+    repository = FakeRepository()
+    stats = Pipeline([FakeSource(rows)]).run_into(repository)
+    assert [p.title for p in repository.saved] == ["deep learning", "qubits"]
+    assert (stats.stored, stats.kept, stats.duplicates) == (2, 2, 1)
