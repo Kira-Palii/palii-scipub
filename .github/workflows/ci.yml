@@ -25,3 +25,7 @@ jobs:
         run: pytest -q
       - name: Architecture contracts
         run: lint-imports
+      - name: Migrations match models
+        run: |
+          alembic upgrade head
+          alembic check
