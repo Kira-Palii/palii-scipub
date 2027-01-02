@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["mypy", "ruff", "pytest", "pre-commit"]
+dev = ["import-linter", "mypy", "ruff", "pytest", "pre-commit"]
 
 [project.scripts]
 scipub = "scipub.cli:main"
@@ -27,3 +27,18 @@ python_version = "3.12"
 strict = true
 show_error_codes = true
 warn_unused_ignores = true
+
+[tool.importlinter]
+root_package = "scipub"
+
+[[tool.importlinter.contracts]]
+name = "Domain is independent"
+type = "forbidden"
+source_modules = ["scipub.domain"]
+forbidden_modules = ["scipub.services", "scipub.sources", "scipub.cli"]
+
+[[tool.importlinter.contracts]]
+name = "Services do not know adapters"
+type = "forbidden"
+source_modules = ["scipub.services"]
+forbidden_modules = ["scipub.sources", "scipub.cli"]
