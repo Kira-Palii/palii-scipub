@@ -2,13 +2,16 @@
 
 import time
 import tracemalloc
-from pathlib import Path
 
-from scipub.domain.parsing import to_publication
+from pydantic import ValidationError
+
+from scipub.config import Settings
+from scipub.domain.models import Publication
 from scipub.services.pipeline import PipelineStats, collect, deduplicate, parse_all
 from scipub.sources.json_file import read_rows_jsonl
+from scipub.sources.schemas import PublicationIn
 
-PATH = Path("data/large.jsonl")
+PATH = Settings().data_path
 
 
 def lazy() -> int:
@@ -19,10 +22,14 @@ def lazy() -> int:
 
 def greedy() -> int:
     rows = list(read_rows_jsonl(PATH))  # увесь файл у пам'яті
-    parsed = [to_publication(row) for row in rows]
-    valid = [p for p in parsed if p is not None]
+    valid: list[Publication] = []
+    for row in rows:
+        try:
+            valid.append(PublicationIn.model_validate(row).to_domain())
+        except ValidationError:
+            continue
     seen: set[tuple[str, str]] = set()
-    unique = []
+    unique: list[Publication] = []
     for publication in valid:
         if publication.key not in seen:
             seen.add(publication.key)
