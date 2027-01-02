@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from scipub.sources.schemas import PublicationIn
+from scipub.services.schemas import PublicationIn
 
 
 def test_raw_values_are_converted() -> None:

@@ -1,10 +1,12 @@
 from pathlib import Path
 
-from scipub.services.pipeline import load_publications
+from scipub.services.pipeline import Pipeline, PipelineStats
+from scipub.sources.json_array import JsonSource
 
 
 def test_output_is_stable() -> None:
-    rows = load_publications(Path("data/publications.json"))
+    source = JsonSource(Path("data/publications.json"))
+    rows = list(Pipeline([source]).stream(PipelineStats()))
     assert len(rows) == 9
     assert rows[0].title == "deep learning in science"
     assert rows[0].year == 2024

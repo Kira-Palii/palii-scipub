@@ -7,21 +7,19 @@ from pydantic import ValidationError
 
 from scipub.config import Settings
 from scipub.domain.models import Publication
-from scipub.services.pipeline import PipelineStats, collect, deduplicate, parse_all
-from scipub.sources.json_file import read_rows_jsonl
-from scipub.sources.schemas import PublicationIn
+from scipub.services.pipeline import Pipeline
+from scipub.services.schemas import PublicationIn
+from scipub.sources.jsonl import JsonlSource
 
 PATH = Settings().data_path
 
 
 def lazy() -> int:
-    stats = PipelineStats()
-    collect(deduplicate(parse_all(read_rows_jsonl(PATH), stats), stats), stats)
-    return stats.kept
+    return Pipeline([JsonlSource(PATH)]).run().kept
 
 
 def greedy() -> int:
-    rows = list(read_rows_jsonl(PATH))  # увесь файл у пам'яті
+    rows = list(JsonlSource(PATH).read())  # увесь файл у пам'яті
     valid: list[Publication] = []
     for row in rows:
         try:
