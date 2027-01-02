@@ -9,6 +9,8 @@ dependencies = [
     "sqlalchemy>=2.0",
     "alembic>=1.13",
     "httpx>=0.27",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
 ]
 
 [project.optional-dependencies]
@@ -34,6 +36,8 @@ warn_unused_ignores = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q --cov=src/scipub --cov-report=term-missing --cov-fail-under=70"
+# TestClient радить інший HTTP-пакет; на роботу тестів це не впливає
+filterwarnings = ["ignore:Using `httpx` with"]
 
 [tool.coverage.run]
 source = ["src/scipub"]
@@ -48,16 +52,28 @@ root_package = "scipub"
 name = "Domain is independent"
 type = "forbidden"
 source_modules = ["scipub.domain"]
-forbidden_modules = ["scipub.services", "scipub.sources", "scipub.storage", "scipub.cli"]
+forbidden_modules = ["scipub.services", "scipub.sources", "scipub.storage", "scipub.api", "scipub.cli"]
 
 [[tool.importlinter.contracts]]
 name = "Services do not know adapters"
 type = "forbidden"
 source_modules = ["scipub.services"]
-forbidden_modules = ["scipub.sources", "scipub.storage", "scipub.cli"]
+forbidden_modules = ["scipub.sources", "scipub.storage", "scipub.api", "scipub.cli"]
 
 [[tool.importlinter.contracts]]
-name = "Storage knows only domain"
+name = "Storage knows only domain and read models"
 type = "forbidden"
 source_modules = ["scipub.storage"]
-forbidden_modules = ["scipub.services", "scipub.sources", "scipub.cli"]
+forbidden_modules = [
+    "scipub.services.pipeline",
+    "scipub.services.schemas",
+    "scipub.sources",
+    "scipub.api",
+    "scipub.cli",
+]
+
+[[tool.importlinter.contracts]]
+name = "Sources do not know storage and interfaces"
+type = "forbidden"
+source_modules = ["scipub.sources"]
+forbidden_modules = ["scipub.storage", "scipub.api", "scipub.cli"]

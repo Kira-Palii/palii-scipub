@@ -8,7 +8,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..domain.models import Publication
-from .ports import PublicationRepository, Source
+from .ports import PublicationSink, Source
 from .schemas import PublicationIn
 
 logger = logging.getLogger(__name__)
@@ -113,11 +113,11 @@ class Pipeline:
         self._log_done(stats)
         return stats
 
-    def run_into(self, repository: PublicationRepository) -> PipelineStats:
+    def run_into(self, sink: PublicationSink) -> PipelineStats:
         """Веде потік одразу у сховище, не збираючи його в пам'яті."""
         stats = PipelineStats()
         self._log_start()
-        stats.stored = repository.add_many(observe(self.stream(stats), stats))
+        stats.stored = sink.add_many(observe(self.stream(stats), stats))
         self._log_done(stats)
         return stats
 
