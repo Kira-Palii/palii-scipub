@@ -70,3 +70,46 @@ def test_average_year_ignores_null(session: Session) -> None:
     repository = SqlPublicationRepository(session)
     repository.add_many([paper("a", 2020), paper("b", 2024), paper("c", None)])
     assert repository.average_year() == 2022
+
+
+def test_get_returns_record_with_id(session: Session) -> None:
+    repository = SqlPublicationRepository(session)
+    created = repository.add_one(paper("a"))
+    assert created is not None
+    assert repository.get(created.id) == created
+    assert repository.get(created.id + 1) is None
+
+
+def test_add_one_returns_none_for_duplicate(session: Session) -> None:
+    repository = SqlPublicationRepository(session)
+    repository.add_one(paper("a"))
+    assert repository.add_one(paper("a", year=1999)) is None
+    assert repository.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("category", "min_year", "expected"),
+    [
+        (None, None, ["a", "b", "c", "d"]),
+        ("cs.LG", None, ["a", "b", "d"]),
+        (None, 2020, ["b", "c"]),  # невідомий рік під фільтр не підпадає
+        ("cs.LG", 2020, ["b"]),
+        ("cs.XX", None, []),
+    ],
+)
+def test_search_and_count_use_same_filters(
+    session: Session, category: str | None, min_year: int | None, expected: list[str]
+) -> None:
+    repository = SqlPublicationRepository(session)
+    repository.add_many(
+        [paper("a", 2010), paper("b", 2020), paper("c", 2024, "q-bio"), paper("d", None)]
+    )
+    assert [r.title for r in repository.search(category, min_year)] == expected
+    assert repository.count_matching(category, min_year) == len(expected)
+
+
+def test_pages_do_not_overlap(session: Session) -> None:
+    repository = SqlPublicationRepository(session)
+    repository.add_many(paper(f"p{i}") for i in range(5))
+    pages = [repository.search(limit=2, offset=offset) for offset in (0, 2, 4)]
+    assert [[r.title for r in page] for page in pages] == [["p0", "p1"], ["p2", "p3"], ["p4"]]
