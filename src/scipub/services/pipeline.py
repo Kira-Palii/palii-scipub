@@ -3,10 +3,13 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from itertools import islice
 from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
 
 from ..domain.models import Publication
-from ..domain.parsing import to_publication
 from ..sources.json_file import read_rows
+from ..sources.schemas import PublicationIn
 
 
 @dataclass(slots=True)
@@ -17,7 +20,7 @@ class PipelineStats:
     invalid: int = 0
     duplicates: int = 0
     kept: int = 0
-    by_category: Counter = field(default_factory=Counter)
+    by_category: Counter[str] = field(default_factory=Counter)
     year_count: int = 0
     year_sum: int = 0
     year_min: int | None = None
@@ -30,14 +33,13 @@ class PipelineStats:
         return self.year_sum / self.year_count
 
 
-def parse_all(rows: Iterable[dict], stats: PipelineStats) -> Iterator[Publication]:
+def parse_all(rows: Iterable[dict[str, Any]], stats: PipelineStats) -> Iterator[Publication]:
     for row in rows:
         stats.read += 1
-        publication = to_publication(row)
-        if publication is None:
+        try:
+            yield PublicationIn.model_validate(row).to_domain()
+        except ValidationError:
             stats.invalid += 1
-            continue
-        yield publication
 
 
 def deduplicate(items: Iterable[Publication], stats: PipelineStats) -> Iterator[Publication]:
@@ -66,7 +68,7 @@ def collect(items: Iterable[Publication], stats: PipelineStats) -> None:
             stats.year_max = year
 
 
-def batched(items: Iterable[Publication], size: int) -> Iterator[tuple[Publication, ...]]:
+def batched[T](items: Iterable[T], size: int) -> Iterator[tuple[T, ...]]:
     if size < 1:
         raise ValueError("batch size must be at least 1")
     iterator = iter(items)
