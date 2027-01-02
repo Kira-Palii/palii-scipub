@@ -15,3 +15,7 @@ class ParseError(SourceError):
 
 class ConfigError(SciPubError):
     """Некоректна конфігурація застосунку."""
+
+
+class StorageError(SciPubError):
+    """Проблема зі сховищем: підключення, схема, транзакція."""
