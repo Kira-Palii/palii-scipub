@@ -115,3 +115,27 @@ def test_no_source_exits_with_code_1() -> None:
     with pytest.raises(SystemExit) as exc:
         main([])
     assert exc.value.code == 1
+
+
+def test_async_api_gives_same_result(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    limits: list[int] = []
+
+    def fake_async_client(base_url: str, token: str, concurrency: int) -> httpx.AsyncClient:
+        limits.append(concurrency)
+        body = {"items": [{"title": "From API", "author": "A"}], "total": 1}
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, json=body))
+        return httpx.AsyncClient(transport=transport, base_url=base_url)
+
+    monkeypatch.setattr("scipub.cli.make_async_client", fake_async_client)
+    main(["--api-url", "http://api.test", "--async-api", "--concurrency", "3"])
+    assert "Залишилось:          1" in capsys.readouterr().out
+    assert limits == [3]
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "many"])
+def test_invalid_concurrency_is_rejected(value: str) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["--api-url", "http://api.test", "--async-api", "--concurrency", value])
+    assert exc.value.code == 2
