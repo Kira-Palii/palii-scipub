@@ -23,3 +23,5 @@ jobs:
         run: mypy src tests
       - name: Tests
         run: pytest -q
+      - name: Architecture contracts
+        run: lint-imports
