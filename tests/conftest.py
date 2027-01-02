@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-SETTINGS = ("DATA_PATH", "LOG_LEVEL", "BATCH_SIZE", "API_TOKEN")
+SETTINGS = ("DATA_PATH", "LOG_LEVEL", "BATCH_SIZE", "API_BASE_URL", "API_TOKEN")
 
 
 class FakeSource:
