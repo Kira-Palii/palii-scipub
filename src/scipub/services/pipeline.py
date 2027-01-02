@@ -8,7 +8,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..domain.models import Publication
-from .ports import Source
+from .ports import PublicationRepository, Source
 from .schemas import PublicationIn
 
 logger = logging.getLogger(__name__)
@@ -22,6 +22,7 @@ class PipelineStats:
     invalid: int = 0
     duplicates: int = 0
     kept: int = 0
+    stored: int | None = None  # None, якщо запуск без бази
     by_source: Counter[str] = field(default_factory=Counter)
     by_category: Counter[str] = field(default_factory=Counter)
     year_count: int = 0
@@ -61,20 +62,26 @@ def deduplicate(
         yield publication
 
 
-def collect(items: Iterable[Publication], stats: PipelineStats) -> None:
-    """Споживає потік за один прохід; самі записи в пам'яті не лишаються."""
+def observe(items: Iterable[Publication], stats: PipelineStats) -> Iterator[Publication]:
+    """Рахує агрегати за один прохід і пропускає записи далі."""
     for publication in items:
         stats.kept += 1
         stats.by_category[publication.category] += 1
         year = publication.year
-        if year is None:
-            continue
-        stats.year_count += 1
-        stats.year_sum += year
-        if stats.year_min is None or year < stats.year_min:
-            stats.year_min = year
-        if stats.year_max is None or year > stats.year_max:
-            stats.year_max = year
+        if year is not None:
+            stats.year_count += 1
+            stats.year_sum += year
+            if stats.year_min is None or year < stats.year_min:
+                stats.year_min = year
+            if stats.year_max is None or year > stats.year_max:
+                stats.year_max = year
+        yield publication
+
+
+def collect(items: Iterable[Publication], stats: PipelineStats) -> None:
+    """Споживає потік; самі записи в пам'яті не лишаються."""
+    for _ in observe(items, stats):
+        pass
 
 
 def batched[T](items: Iterable[T], size: int) -> Iterator[tuple[T, ...]]:
@@ -101,8 +108,24 @@ class Pipeline:
 
     def run(self) -> PipelineStats:
         stats = PipelineStats()
-        logger.info("start processing %d source(s)", len(self._sources))
+        self._log_start()
         collect(self.stream(stats), stats)
+        self._log_done(stats)
+        return stats
+
+    def run_into(self, repository: PublicationRepository) -> PipelineStats:
+        """Веде потік одразу у сховище, не збираючи його в пам'яті."""
+        stats = PipelineStats()
+        self._log_start()
+        stats.stored = repository.add_many(observe(self.stream(stats), stats))
+        self._log_done(stats)
+        return stats
+
+    def _log_start(self) -> None:
+        logger.info("start processing %d source(s)", len(self._sources))
+
+    @staticmethod
+    def _log_done(stats: PipelineStats) -> None:
         logger.info(
             "done: kept %d, invalid %d, duplicates %d",
             stats.kept,
@@ -111,4 +134,3 @@ class Pipeline:
         )
         if stats.invalid:
             logger.warning("skipped %d invalid rows", stats.invalid)
-        return stats

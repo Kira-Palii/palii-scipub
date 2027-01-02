@@ -8,7 +8,7 @@ from collections.abc import Callable
 from itertools import islice
 from pathlib import Path
 
-from .config import load_settings
+from .config import Settings, load_settings
 from .errors import SciPubError, SourceError
 from .logging_setup import setup
 from .services.pipeline import Pipeline, PipelineStats, batched
@@ -16,6 +16,8 @@ from .services.ports import Source
 from .sources.csv_file import CsvSource
 from .sources.json_array import JsonSource
 from .sources.jsonl import JsonlSource
+from .storage.db import create_schema, make_engine, make_session_factory, session_scope
+from .storage.repository import SqlPublicationRepository
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +41,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("paths", nargs="+", type=Path, help="файли з даними")
     parser.add_argument("--stats", action="store_true", help="роки, час і пік пам'яті")
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
-    parser.add_argument("--batch-size", type=int, metavar="N", help="порахувати пакети по N")
+    parser.add_argument("--db", type=Path, metavar="PATH", help="записати результат у базу SQLite")
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        metavar="N",
+        help="розмір пакета для запису з --db; без --db лише рахує пакети",
+    )
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
@@ -53,6 +61,8 @@ def print_summary(stats: PipelineStats) -> None:
     print(f"Відхилено:           {stats.invalid}")
     print(f"Дублікатів:          {stats.duplicates}")
     print(f"Залишилось:          {stats.kept}")
+    if stats.stored is not None:
+        print(f"Записано в базу:     {stats.stored}")
     for name, count in stats.by_source.items():
         print(f"  з {name}: {count}")
     for category, count in stats.by_category.most_common():
@@ -64,7 +74,18 @@ def print_years(stats: PipelineStats) -> None:
         print(f"Рік: min={stats.year_min} max={stats.year_max} avg={stats.year_avg:.1f}")
 
 
-def run(args: argparse.Namespace) -> None:
+def run_with_storage(pipeline: Pipeline, db_path: Path, batch_size: int) -> PipelineStats:
+    """Створює схему, якщо її немає, і пише потік публікацій у базу."""
+    engine = make_engine(db_path)
+    try:
+        create_schema(engine)
+        with session_scope(make_session_factory(engine)) as session:
+            return pipeline.run_into(SqlPublicationRepository(session, batch_size))
+    finally:
+        engine.dispose()
+
+
+def run(args: argparse.Namespace, settings: Settings) -> None:
     pipeline = Pipeline([build_source(path) for path in args.paths])
 
     if args.preview:
@@ -74,7 +95,7 @@ def run(args: argparse.Namespace) -> None:
         print(f"прочитано рядків: {stats.read}")
         return
 
-    if args.batch_size:
+    if args.batch_size and not args.db:
         batches = batched(pipeline.stream(PipelineStats()), args.batch_size)
         print(f"Пакетів по {args.batch_size}: {sum(1 for _ in batches)}")
         return
@@ -82,7 +103,10 @@ def run(args: argparse.Namespace) -> None:
     if args.stats:
         tracemalloc.start()
     started = time.perf_counter()
-    stats = pipeline.run()
+    if args.db:
+        stats = run_with_storage(pipeline, args.db, args.batch_size or settings.batch_size)
+    else:
+        stats = pipeline.run()
     elapsed = time.perf_counter() - started
     print_summary(stats)
 
@@ -98,7 +122,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         settings = load_settings()
         setup(args.log_level or settings.log_level)
-        run(args)
+        run(args, settings)
     except SciPubError as exc:
         logger.error("%s", exc)
         raise SystemExit(1) from exc
