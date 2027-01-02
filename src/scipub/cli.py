@@ -9,12 +9,14 @@ from pathlib import Path
 
 from .services.pipeline import Pipeline, PipelineStats, batched
 from .services.ports import Source
+from .sources.csv_file import CsvSource
 from .sources.json_array import JsonSource
 from .sources.jsonl import JsonlSource
 
 FACTORIES: dict[str, Callable[[Path], Source]] = {
     ".json": JsonSource,
     ".jsonl": JsonlSource,
+    ".csv": CsvSource,  # єдина зміна поза sources/
 }
 
 
