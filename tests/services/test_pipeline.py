@@ -82,8 +82,8 @@ def test_parse_all_is_lazy(row: dict[str, Any]) -> None:
     assert consumed == 3
 
 
-class FakeRepository:
-    """Підставне сховище: тримає записане в пам'яті."""
+class FakeSink:
+    """Підставне сховище: конвеєру потрібен лише метод add_many."""
 
     def __init__(self) -> None:
         self.saved: list[Publication] = []
@@ -92,21 +92,9 @@ class FakeRepository:
         self.saved.extend(publications)
         return len(self.saved)
 
-    def count(self) -> int:
-        return len(self.saved)
-
-    def by_category(self, category: str) -> list[Publication]:
-        return [p for p in self.saved if p.category == category]
-
-    def top_categories(self, limit: int = 5) -> list[tuple[str, int]]:
-        return []
-
-    def average_year(self) -> float | None:
-        return None
-
 
 def test_run_into_writes_unique_publications(rows: list[dict[str, Any]]) -> None:
-    repository = FakeRepository()
-    stats = Pipeline([FakeSource(rows)]).run_into(repository)
-    assert [p.title for p in repository.saved] == ["deep learning", "qubits"]
+    sink = FakeSink()
+    stats = Pipeline([FakeSource(rows)]).run_into(sink)
+    assert [p.title for p in sink.saved] == ["deep learning", "qubits"]
     assert (stats.stored, stats.kept, stats.duplicates) == (2, 2, 1)
