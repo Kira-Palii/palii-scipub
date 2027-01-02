@@ -33,10 +33,12 @@ def make_publications(total: int) -> list[dict[str, Any]]:
 
 class FakeApi(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128  # типова черга на 5 з'єднань стала б вузьким місцем
 
-    def __init__(self, port: int, total: int) -> None:
+    def __init__(self, port: int, total: int, latency: float = 0.0) -> None:
         super().__init__(("127.0.0.1", port), Handler)
         self.publications = make_publications(total)
+        self.latency = latency
         self.lock = threading.Lock()
         self.routes: Counter[str] = Counter()
         self.connections = 0
@@ -55,7 +57,7 @@ class FakeApi(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"  # з'єднання можна перевикористати
-    wbufsize = -1  # заголовки й тіло йдуть одним пакетом, без зайвих пауз
+    wbufsize = 1 << 20  # відповідь іде одним записом, без пауз між заголовками й тілом
     server: FakeApi
 
     def setup(self) -> None:
@@ -89,6 +91,7 @@ class Handler(BaseHTTPRequestHandler):
 
         number = self.server.register(url.path)
         query = parse_qs(url.query)
+        time.sleep(self.server.latency)
         if url.path == "/publications":
             self.send_page(query)
         elif url.path == "/flaky":  # 500, 500, далі 200
@@ -124,11 +127,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Підставний API публікацій")
     parser.add_argument("--port", type=int, default=8099)
     parser.add_argument("--total", type=int, default=250)
+    parser.add_argument("--latency", type=float, default=0.0, help="затримка відповіді, с")
     args = parser.parse_args()
 
-    server = FakeApi(args.port, args.total)
+    server = FakeApi(args.port, args.total, args.latency)
     print(f"Підставний API слухає http://127.0.0.1:{args.port}")
     print(f"Публікацій у наборі: {args.total}")
+    print(f"Затримка відповіді: {args.latency * 1000:.0f} мс")
     print("Зупинити: Ctrl+C", flush=True)
     try:
         server.serve_forever()

@@ -15,6 +15,8 @@ from .logging_setup import setup
 from .services.pipeline import Pipeline, PipelineStats, batched
 from .services.ports import Source
 from .sources.api import ApiSource, make_client
+from .sources.async_api import AsyncApiSource
+from .sources.async_client import make_async_client
 from .sources.csv_file import CsvSource
 from .sources.json_array import JsonSource
 from .sources.jsonl import JsonlSource
@@ -28,6 +30,13 @@ FACTORIES: dict[str, Callable[[Path], Source]] = {
     ".jsonl": JsonlSource,
     ".csv": CsvSource,  # єдина зміна поза sources/
 }
+
+
+def positive_int(raw: str) -> int:
+    value = int(raw)
+    if value < 1:
+        raise argparse.ArgumentTypeError("має бути не менше 1")
+    return value
 
 
 def build_source(path: Path) -> Source:
@@ -46,8 +55,12 @@ def build_sources(
     if base_url:
         token = mask(settings.api_token) if settings.api_token else "not set"
         logger.info("API source: %s (token %s)", base_url, token)
-        client = resources.enter_context(make_client(base_url, settings.api_token))
-        sources.append(ApiSource(client))
+        if args.async_api:
+            async_client = make_async_client(base_url, settings.api_token, args.concurrency)
+            sources.append(AsyncApiSource(async_client, concurrency=args.concurrency))
+        else:
+            client = resources.enter_context(make_client(base_url, settings.api_token))
+            sources.append(ApiSource(client))
     if not sources:
         raise SourceError("no source given: pass a file or --api-url")
     return sources
@@ -57,6 +70,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="scipub")
     parser.add_argument("paths", nargs="*", type=Path, help="файли з даними")
     parser.add_argument("--api-url", metavar="URL", help="читати також із HTTP-API")
+    parser.add_argument("--async-api", action="store_true", help="читати сторінки API паралельно")
+    parser.add_argument(
+        "--concurrency",
+        type=positive_int,
+        default=10,
+        metavar="N",
+        help="скільки запитів виконувати одночасно з --async-api",
+    )
     parser.add_argument("--stats", action="store_true", help="роки, час і пік пам'яті")
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
     parser.add_argument("--db", type=Path, metavar="PATH", help="записати результат у базу SQLite")
