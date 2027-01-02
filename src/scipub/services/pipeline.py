@@ -1,3 +1,4 @@
+import logging
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
@@ -9,6 +10,8 @@ from pydantic import ValidationError
 from ..domain.models import Publication
 from .ports import Source
 from .schemas import PublicationIn
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -38,8 +41,9 @@ def parse_all(rows: Iterable[dict[str, Any]], stats: PipelineStats) -> Iterator[
         stats.read += 1
         try:
             yield PublicationIn.model_validate(row).to_domain()
-        except ValidationError:
+        except ValidationError as exc:
             stats.invalid += 1
+            logger.debug("skip row: %d validation errors", exc.error_count())
 
 
 def deduplicate(
@@ -97,5 +101,14 @@ class Pipeline:
 
     def run(self) -> PipelineStats:
         stats = PipelineStats()
+        logger.info("start processing %d source(s)", len(self._sources))
         collect(self.stream(stats), stats)
+        logger.info(
+            "done: kept %d, invalid %d, duplicates %d",
+            stats.kept,
+            stats.invalid,
+            stats.duplicates,
+        )
+        if stats.invalid:
+            logger.warning("skipped %d invalid rows", stats.invalid)
         return stats
