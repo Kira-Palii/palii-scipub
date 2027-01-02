@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -8,19 +9,21 @@ from scipub.errors import ConfigError, ParseError, SourceError
 from scipub.services.pipeline import Pipeline
 from scipub.sources.json_array import JsonSource
 from scipub.sources.jsonl import JsonlSource
-from tests.services.test_pipeline import ROW, FakeSource
+from tests.conftest import FakeSource
 
 
-def test_invalid_rows_are_logged_as_warning(caplog: pytest.LogCaptureFixture) -> None:
+def test_invalid_rows_are_logged_as_warning(
+    caplog: pytest.LogCaptureFixture, row: dict[str, Any]
+) -> None:
     caplog.set_level(logging.DEBUG)
-    Pipeline([FakeSource([ROW, {"title": "", "author": "B"}])]).run()
+    Pipeline([FakeSource([row, {"title": "", "author": "B"}])]).run()
     assert "skipped 1 invalid rows" in caplog.text
     assert "skip row: 1 validation errors" in caplog.text
 
 
-def test_clean_run_has_no_warnings(caplog: pytest.LogCaptureFixture) -> None:
+def test_clean_run_has_no_warnings(caplog: pytest.LogCaptureFixture, row: dict[str, Any]) -> None:
     caplog.set_level(logging.DEBUG)
-    Pipeline([FakeSource([ROW])]).run()
+    Pipeline([FakeSource([row])]).run()
     assert all(record.levelno < logging.WARNING for record in caplog.records)
 
 
