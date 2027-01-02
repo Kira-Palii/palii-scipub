@@ -1,17 +1,23 @@
 """Композиційний корінь: лише тут відомо, які саме джерела існують."""
 
 import argparse
+import logging
 import time
 import tracemalloc
 from collections.abc import Callable
 from itertools import islice
 from pathlib import Path
 
+from .config import load_settings
+from .errors import SciPubError, SourceError
+from .logging_setup import setup
 from .services.pipeline import Pipeline, PipelineStats, batched
 from .services.ports import Source
 from .sources.csv_file import CsvSource
 from .sources.json_array import JsonSource
 from .sources.jsonl import JsonlSource
+
+logger = logging.getLogger(__name__)
 
 FACTORIES: dict[str, Callable[[Path], Source]] = {
     ".json": JsonSource,
@@ -24,7 +30,7 @@ def build_source(path: Path) -> Source:
     try:
         factory = FACTORIES[path.suffix]
     except KeyError:
-        raise SystemExit(f"unsupported file type: {path.suffix}") from None
+        raise SourceError(f"unsupported file type: {path.suffix}") from None
     return factory(path)
 
 
@@ -34,6 +40,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--stats", action="store_true", help="роки, час і пік пам'яті")
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
     parser.add_argument("--batch-size", type=int, metavar="N", help="порахувати пакети по N")
+    parser.add_argument(
+        "--log-level",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        help="перекриває значення з .env і змінних середовища",
+    )
     return parser
 
 
@@ -53,8 +64,7 @@ def print_years(stats: PipelineStats) -> None:
         print(f"Рік: min={stats.year_min} max={stats.year_max} avg={stats.year_avg:.1f}")
 
 
-def main(argv: list[str] | None = None) -> None:
-    args = build_parser().parse_args(argv)
+def run(args: argparse.Namespace) -> None:
     pipeline = Pipeline([build_source(path) for path in args.paths])
 
     if args.preview:
@@ -81,6 +91,17 @@ def main(argv: list[str] | None = None) -> None:
         tracemalloc.stop()
         print_years(stats)
         print(f"Час: {elapsed:.2f} с, пік пам'яті: {peak:.1f} МБ")
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = build_parser().parse_args(argv)
+    try:
+        settings = load_settings()
+        setup(args.log_level or settings.log_level)
+        run(args)
+    except SciPubError as exc:
+        logger.error("%s", exc)
+        raise SystemExit(1) from exc
 
 
 if __name__ == "__main__":

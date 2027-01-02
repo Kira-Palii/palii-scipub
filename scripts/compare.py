@@ -5,13 +5,13 @@ import tracemalloc
 
 from pydantic import ValidationError
 
-from scipub.config import Settings
+from scipub.config import load_settings
 from scipub.domain.models import Publication
 from scipub.services.pipeline import Pipeline
 from scipub.services.schemas import PublicationIn
 from scipub.sources.jsonl import JsonlSource
 
-PATH = Settings().data_path
+PATH = load_settings().data_path
 
 
 def lazy() -> int:
